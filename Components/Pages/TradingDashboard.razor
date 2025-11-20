@@ -1,0 +1,305 @@
+﻿@page "/dashboard"
+@using MobileTrading.Components.Shared
+@using MobileTrading.Models
+@using ApexCharts
+@implements IDisposable
+@inject TradingEngineService TradingService
+@inject ToastService ToastService
+
+<div class="dashboard-container">
+
+    <div class="bot-header">
+        <div class="header-left">
+            <div class="bot-identity">
+                <div class="cyber-eye @(TradingService.State.IsRunning ? "eye-active" : "eye-sleep")"></div>
+                <div>
+                    <h1 class="bot-name">PROTOCOLO E.D.W.I.N. <span class="version">v3.2</span></h1>
+                    <div class="status-badge @(TradingService.State.IsRunning ? "bg-green" : "bg-orange")">
+                        @(TradingService.State.IsRunning ? "● MOTOR DE ALTA FRECUENCIA ACTIVO" : "● STANDBY")
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="strategy-selector">
+            <label>ALGORITMO ACTIVO:</label>
+            <select value="@TradingService.State.CurrentStrategy" @onchange="ChangeStrategy" class="cyber-select">
+                @foreach (var strat in Enum.GetValues(typeof(TradingStrategyType)))
+                {
+                    <option value="@strat">@strat</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="hud-grid">
+        <div class="hud-card price-card @_priceFlashClass">
+            <span class="hud-label">MERCADO (POL/USD)</span>
+            <div class="hud-value">
+                $@TradingService.State.CurrentPrice.ToString("0.0000")
+                <span class="trend-arrow">@(TradingService.State.CurrentPrice >= TradingService.State.PreviousPrice ? "▲" : "▼")</span>
+            </div>
+        </div>
+
+        <div class="hud-card">
+            <span class="hud-label">CAPITAL (USDT)</span>
+            <div class="hud-value text-cyan">$@TradingService.State.DemoBalanceUSDT.ToString("F2")</div>
+        </div>
+
+        <div class="hud-card">
+            <span class="hud-label">TASA DE ACIERTO (WIN RATE)</span>
+            <div class="hud-value @GetWinRateColor()">@CalculateWinRate().ToString("F1")%</div>
+        </div>
+
+        <div class="hud-card pnl-card">
+            <span class="hud-label">PnL TOTAL (NETO)</span>
+            <div class="hud-value @GetPnLColor()">
+                @((TradingService.State.ProfitLoss + TradingService.State.UnrealizedPnL).ToString("+$0.00;-$0.00"))
+            </div>
+        </div>
+    </div>
+
+    <div class="cyber-panel chart-panel">
+        <div class="panel-header">
+            <span>>> ANÁLISIS_TÉCNICO_TR (TIEMPO REAL)</span>
+            <span class="blink">RECIBIENDO PAQUETES...</span>
+        </div>
+        <div class="chart-content">
+            @if (TradingService.State.PriceHistory.Count > 2)
+            {
+                <ApexChart TItem="PricePoint" Options="ChartOptions" @ref="ChartRef">
+                    <ApexPointSeries TItem="PricePoint"
+                 Items="TradingService.State.PriceHistory"
+                 Name="POL/USD"
+                 SeriesType="SeriesType.Area"
+                 XValue="@(e => e.Timestamp.ToString("HH:mm:ss"))"
+                 YValue="@(e => (decimal)e.Value)"
+                 Color="#00d2ff" />
+                </ApexChart>
+            }
+            else
+            {
+                <div class="loading-scan">
+                    <div class="scan-line"></div>
+                    <p>CALIBRANDO SENSORES DE MERCADO...</p>
+                    <small>Esperando ticks iniciales...</small>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="bottom-deck">
+        <div class="cyber-panel terminal-panel">
+            <div class="panel-header">>> EJECUCIÓN_ÓRDENES</div>
+            <div class="terminal-window" id="terminalLogs">
+                @foreach (var op in TradingService.State.Operations.OrderByDescending(x => x.Timestamp).Take(15))
+                {
+                    <div class="terminal-line">
+                        <span class="time">[@op.Timestamp.ToString("HH:mm:ss")]</span>
+                        <span class="cmd">OP_EXEC:</span>
+                        <span class="badge @(op.Type == "BUY" ? "bg-buy" : "bg-sell")">@op.Type</span>
+                        <span class="details">
+                            :: @op.Amount.ToString("F2") POL @@ $@op.Price
+                            @if (op.Type == "SELL")
+                            {
+                                <span class="@(op.PnL_At_Close >= 0 ? "c-green" : "c-red")">
+                                    [PnL: @op.PnL_At_Close.ToString("+$0.00;-$0.00")]
+                                </span>
+                            }
+                        </span>
+                    </div>
+                }
+                @if (!TradingService.State.Operations.Any())
+                {
+                    <div class="terminal-line">
+                        <span class="time">[@DateTime.Now.ToString("HH:mm:ss")]</span>
+                        <span class="cmd">SISTEMA EN ESPERA. ESCANEANDO OPORTUNIDADES...</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <button class="cyber-button @(TradingService.State.IsRunning ? "btn-terminate" : "btn-initiate")" @onclick="ToggleBot">
+            <div class="btn-content">
+                <span class="icon">@(TradingService.State.IsRunning ? "🛑" : "⚡")</span>
+                <span>@(TradingService.State.IsRunning ? "ABORTAR MISIÓN" : "ACTIVAR PROTOCOLO")</span>
+            </div>
+        </button>
+    </div>
+</div>
+
+<style>
+    /* --- ESTILOS --- */
+    :root {
+        --c-bg: #050a14; --c-panel: #0f172a; --c-border: #1e293b;
+        --c-cyan: #00d2ff; --c-green: #00ff9d; --c-red: #ff2a6d; --c-text: #e2e8f0; --c-dim: #64748b;
+        --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+    }
+
+    .dashboard-container {
+        background: radial-gradient(circle at 50% 10%, #1a2c4e 0%, var(--c-bg) 80%);
+        color: var(--c-text); padding: 10px; height: 100vh; display: flex; flex-direction: column; gap: 10px; font-family: var(--font-mono); overflow: hidden;
+    }
+
+    .bot-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 5px; border-bottom: 1px solid var(--c-border); }
+    .bot-identity { display: flex; gap: 10px; align-items: center; }
+    .bot-name { font-size: 1rem; margin: 0; font-weight: 800; letter-spacing: 1px; color: var(--c-cyan); }
+    .status-badge { font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; color: #000; display: inline-block; }
+    .bg-green { background: var(--c-green); box-shadow: 0 0 10px var(--c-green); }
+    .bg-orange { background: #f59e0b; }
+    .cyber-eye { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--c-dim); }
+    .eye-active { background: var(--c-green); animation: scan 2s infinite; }
+    .eye-sleep { background: var(--c-red); opacity: 0.5; }
+    .cyber-select { background: var(--c-panel); border: 1px solid var(--c-cyan); color: var(--c-cyan); padding: 4px; font-family: var(--font-mono); font-size: 0.75rem; border-radius: 4px; outline: none; }
+    .strategy-selector label { font-size: 0.6rem; color: var(--c-dim); margin-right: 5px; }
+
+    .hud-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .hud-card { background: rgba(15, 23, 42, 0.7); border: 1px solid var(--c-border); padding: 8px; border-radius: 6px; position: relative; transition: background 0.3s; }
+    .flash-green { background: rgba(0, 255, 157, 0.2) !important; }
+    .flash-red { background: rgba(255, 42, 109, 0.2) !important; }
+    .hud-label { font-size: 0.6rem; color: var(--c-dim); letter-spacing: 1px; display: block; }
+    .hud-value { font-size: 1.1rem; font-weight: bold; margin-top: 2px; display: flex; justify-content: space-between; }
+    .text-cyan { color: var(--c-cyan); } .c-green { color: var(--c-green); } .c-red { color: var(--c-red); }
+
+    .cyber-panel { background: var(--c-panel); border: 1px solid var(--c-border); border-radius: 8px; display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+    .panel-header { background: rgba(0,0,0,0.3); padding: 4px 10px; font-size: 0.65rem; color: var(--c-dim); display: flex; justify-content: space-between; border-bottom: 1px solid var(--c-border); }
+    .chart-content { flex-grow: 1; position: relative; min-height: 200px; }
+    .blink { animation: blinker 1.5s linear infinite; color: var(--c-green); }
+
+    .bottom-deck { display: grid; grid-template-columns: 70% 30%; gap: 8px; height: 160px; }
+    .terminal-panel { overflow: hidden; font-size: 0.7rem; }
+    .terminal-window { padding: 8px; overflow-y: auto; height: 100%; scroll-behavior: smooth; }
+    .terminal-line { padding: 2px 0; border-bottom: 1px solid #1e293b; display: flex; gap: 6px; align-items: center; }
+    .time { color: var(--c-dim); min-width: 50px; }
+    .cmd { color: var(--c-cyan); }
+    .badge { padding: 1px 4px; border-radius: 3px; font-size: 0.6rem; color: #000; font-weight: bold; }
+    .bg-buy { background: var(--c-green); } .bg-sell { background: var(--c-red); }
+    .cyber-button { border: none; border-radius: 6px; cursor: pointer; font-family: var(--font-mono); transition: all 0.2s; position: relative; overflow: hidden; }
+    .btn-initiate { background: rgba(0, 255, 157, 0.1); border: 1px solid var(--c-green); color: var(--c-green); }
+    .btn-initiate:hover { background: var(--c-green); color: black; box-shadow: 0 0 20px var(--c-green); }
+    .btn-terminate { background: rgba(255, 42, 109, 0.1); border: 1px solid var(--c-red); color: var(--c-red); }
+    .btn-terminate:hover { background: var(--c-red); color: white; }
+    .btn-content { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 4px; font-weight: bold; font-size: 0.8rem; }
+    .icon { font-size: 1.4rem; }
+
+    @@keyframes scan { 0% { box-shadow: 0 0 5px var(--c-green); } 50% { box-shadow: 0 0 20px var(--c-green); } 100% { box-shadow: 0 0 5px var(--c-green); } }
+    @@keyframes blinker { 50% { opacity: 0; } }
+    @@keyframes widthPulse { 0% { width: 20px; opacity: 0.5; } 50% { width: 80px; opacity: 1; } 100% { width: 20px; opacity: 0.5; } }
+    .loading-scan { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--c-dim); }
+    .scan-line { width: 50px; height: 2px; background: var(--c-cyan); animation: widthPulse 1s infinite; margin-bottom: 10px; }
+    
+    @@media (max-width: 600px) { .bottom-deck { display: flex; flex-direction: column-reverse; height: auto; } .terminal-panel { height: 140px; } .cyber-button { height: 50px; flex-shrink: 0; } }
+</style>
+
+@code {
+    private ApexChart<PricePoint> ChartRef;
+    private ApexChartOptions<PricePoint> ChartOptions;
+    private string _priceFlashClass = "";
+    private decimal _lastRenderedPrice;
+    private bool _isDisposed = false;
+
+    // 👇 1. RECIBIMOS EL MANEJADOR DE ERRORES EN CASCADA
+    [CascadingParameter] public GlobalErrorBoundary? ErrorBoundary { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _lastRenderedPrice = TradingService.State.CurrentPrice;
+        ConfigureChart();
+        TradingService.OnMarketTick += HandleMarketTick;
+    }
+
+    private void ConfigureChart()
+    {
+        ChartOptions = new ApexChartOptions<PricePoint>
+        {
+            Theme = new Theme { Mode = ApexCharts.Mode.Dark, Palette = PaletteType.Palette1 },
+            Chart = new Chart { 
+                Background = "transparent", 
+                Toolbar = new Toolbar { Show = false }, 
+                Animations = new Animations { Enabled = false },
+                ParentHeightOffset = 0
+            },
+            Xaxis = new XAxis { Labels = new XAxisLabels { Show = false }, AxisBorder = new AxisBorder { Show = false }, AxisTicks = new AxisTicks { Show = false }, Tooltip = new AxisTooltip { Enabled = false } },
+            Yaxis = new List<YAxis> { new YAxis { Labels = new YAxisLabels { Style = new AxisLabelStyle { Colors = new List<string> { "#64748b" } }, Formatter = @"function (value) { return '$' + Number(value).toFixed(4); }" }, Opposite = true } },
+            Grid = new Grid { Show = true, BorderColor = "#1e293b", StrokeDashArray = 2, Position = GridPosition.Back },
+            Stroke = new Stroke { Curve = Curve.Straight, Width = 2 },
+            Fill = new Fill { Type = FillType.Gradient, Gradient = new FillGradient { ShadeIntensity = 1, OpacityFrom = 0.5, OpacityTo = 0.0, Stops = new List<double> { 0, 90, 100 } } },
+            DataLabels = new DataLabels { Enabled = false },
+            Tooltip = new Tooltip { Theme = ApexCharts.Mode.Dark, X = new TooltipX { Show = false } }
+        };
+    }
+
+    private async void HandleMarketTick()
+    {
+        if (_isDisposed) return;
+        await InvokeAsync(async () =>
+        {
+            try 
+            {
+                if (TradingService.State.CurrentPrice > _lastRenderedPrice) _priceFlashClass = "flash-green";
+                else if (TradingService.State.CurrentPrice < _lastRenderedPrice) _priceFlashClass = "flash-red";
+                else _priceFlashClass = "";
+
+                _lastRenderedPrice = TradingService.State.CurrentPrice;
+
+                if (ChartRef != null && TradingService.State.PriceHistory.Count > 2)
+                {
+                    await ChartRef.UpdateSeriesAsync(false);
+                }
+                StateHasChanged();
+            }
+            catch (Exception) { }
+        });
+    }
+
+    private void ToggleBot()
+    {
+        // 👇 2. BLINDAJE DEL BOTÓN: Si explota, llamamos al ErrorBoundary
+        try
+        {
+            TradingService.ToggleBot();
+            if (TradingService.State.IsRunning) ToastService.ShowSuccess($"MOTOR INICIADO");
+            else ToastService.ShowInfo("MOTOR DETENIDO");
+        }
+        catch (Exception ex)
+        {
+            // 🔥 Puente directo a la Pantalla Roja
+            ErrorBoundary?.HandleException(ex);
+        }
+    }
+
+    private void ChangeStrategy(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<TradingStrategyType>(e.Value?.ToString(), out var newStrategy))
+        {
+            TradingService.State.CurrentStrategy = newStrategy;
+            ToastService.ShowInfo($"ALGORITMO: {newStrategy}");
+        }
+    }
+
+    private string GetPnLColor() => 
+        (TradingService.State.ProfitLoss + TradingService.State.UnrealizedPnL) >= 0 ? "c-green" : "c-red";
+
+    private string GetWinRateColor() 
+    {
+        var rate = CalculateWinRate();
+        if (rate == 0) return "text-cyan";
+        return rate > 50 ? "c-green" : "c-red";
+    }
+
+    private double CalculateWinRate()
+    {
+        var closedOps = TradingService.State.Operations.Where(x => x.Type == "SELL").ToList();
+        if (!closedOps.Any()) return 0.0;
+        
+        var wins = closedOps.Count(x => x.PnL_At_Close > 0);
+        double rate = (double)wins / closedOps.Count * 100;
+        return rate;
+    }
+
+    public void Dispose()
+    {
+        _isDisposed = true; 
+        TradingService.OnMarketTick -= HandleMarketTick;
+    }
+}

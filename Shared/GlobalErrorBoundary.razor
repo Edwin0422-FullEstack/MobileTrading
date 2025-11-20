@@ -1,0 +1,166 @@
+﻿@namespace MobileTrading.Components.Shared
+@using System.Diagnostics
+@using Microsoft.Extensions.Logging
+@using Microsoft.AspNetCore.Components.Web
+
+@inherits ErrorBoundaryBase
+
+@inject ILogger<GlobalErrorBoundary> Logger
+@inject NavigationManager Navigation
+
+<CascadingValue Value="this" IsFixed="true">
+    @if (CurrentException is null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        <div class="error-overlay">
+            <div class="error-card">
+                <div class="error-header">
+                    <span class="error-icon">💀</span>
+                    <h3>FALLO CRÍTICO DEL SISTEMA</h3>
+                </div>
+
+                <div class="error-body">
+                    <p class="error-msg">@CurrentException.Message</p>
+
+                    <div class="stack-trace-box">
+                        <pre>@CurrentException.ToString()</pre>
+                    </div>
+                </div>
+
+                <div class="error-actions">
+                    <button class="btn-retry" @onclick="Recover">REINICIAR SISTEMA</button>
+                    <button class="btn-copy" @onclick="CopyError">COPIAR LOG</button>
+                </div>
+            </div>
+        </div>
+    }
+</CascadingValue>
+
+<style>
+    .error-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(20, 0, 0, 0.98);
+        z-index: 9999;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: 'Consolas', monospace;
+    }
+
+    .error-card {
+        background: #1a0505;
+        border: 2px solid #ff0000;
+        width: 90%;
+        max-height: 90%;
+        border-radius: 0;
+        box-shadow: 0 0 50px rgba(255, 0, 0, 0.4);
+        display: flex;
+        flex-direction: column;
+    }
+
+    .error-header {
+        background: #aa0000;
+        color: white;
+        padding: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: bold;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+    }
+
+    .error-body {
+        padding: 20px;
+        overflow-y: auto;
+        color: #ffcccc;
+        flex-grow: 1;
+    }
+
+    .error-msg {
+        font-size: 1.2rem;
+        margin-bottom: 15px;
+        color: #fff;
+        font-weight: bold;
+        border-bottom: 1px solid #550000;
+        padding-bottom: 10px;
+    }
+
+    .stack-trace-box {
+        background: black;
+        padding: 10px;
+        border-left: 3px solid red;
+        font-size: 0.65rem;
+        color: #00ff00;
+        overflow-x: auto;
+        white-space: pre-wrap;
+    }
+
+    .error-actions {
+        padding: 15px;
+        border-top: 1px solid #550000;
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        background: #100000;
+    }
+
+    button {
+        padding: 12px 24px;
+        border: 1px solid #ff4444;
+        background: black;
+        color: #ff4444;
+        font-weight: bold;
+        cursor: pointer;
+        text-transform: uppercase;
+        transition: 0.2s;
+    }
+
+        button:hover {
+            background: #ff4444;
+            color: white;
+        }
+</style>
+
+@code {
+    private Exception? CurrentException;
+
+    // Captura errores automáticos de Blazor (Renderizado)
+    protected override Task OnErrorAsync(Exception exception)
+    {
+        HandleException(exception);
+        return Task.CompletedTask;
+    }
+
+    // Método público para invocar errores manualmente desde catch blocks
+    public void HandleException(Exception ex)
+    {
+        CurrentException = ex;
+        // Log interno para debugging
+        Logger.LogError(ex, "🔥 ERROR CRÍTICO REPORTADO");
+
+        // Forzar actualización de UI para mostrar la pantalla roja
+        StateHasChanged();
+    }
+
+    private void Recover()
+    {
+        CurrentException = null;
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+
+    private async Task CopyError()
+    {
+        if (CurrentException != null)
+        {
+            await Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.SetTextAsync(CurrentException.ToString());
+        }
+    }
+}

@@ -1,0 +1,82 @@
+@inject MobileTrading.Services.ToastService ToastService
+@implements IDisposable
+
+@if (IsVisible)
+{
+    <div class="toast-container @Type">
+        <div class="toast-message">@Message</div>
+    </div>
+}
+
+@code {
+    private bool IsVisible;
+    private string Message = string.Empty;
+    private string Type = "info";
+
+    protected override void OnInitialized()
+    {
+        ToastService.OnShow += ShowToast;
+        ToastService.OnHide += HideToast;
+    }
+
+    private void ShowToast(string message, string type)
+    {
+        Message = message;
+        Type = type;
+        IsVisible = true;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HideToast()
+    {
+        IsVisible = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ToastService.OnShow -= ShowToast;
+        ToastService.OnHide -= HideToast;
+    }
+}
+
+<style>
+    .toast-container {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 15px 25px;
+        border-radius: 8px;
+        color: white;
+        z-index: 1000;
+        animation: slideIn 0.3s ease-in-out;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        backdrop-filter: blur(10px);
+    }
+
+    .toast-container.success {
+        background-color: rgba(40, 167, 69, 0.9);
+        border-left: 5px solid #1e7e34;
+    }
+
+    .toast-container.error {
+        background-color: rgba(220, 53, 69, 0.9);
+        border-left: 5px solid #bd2130;
+    }
+
+    .toast-container.info {
+        background-color: rgba(23, 162, 184, 0.9);
+        border-left: 5px solid #117a8b;
+    }
+
+    @@keyframes slideIn {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+</style>

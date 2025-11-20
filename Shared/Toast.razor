@@ -1,0 +1,48 @@
+﻿@inject MobileTrading.Services.ToastService ToastService
+@implements IDisposable
+
+@if (IsVisible)
+{
+    <div class="toast-container @Type">
+        <div class="toast-message">@Message</div>
+    </div>
+}
+
+@code {
+    private bool IsVisible;
+    private string Message = string.Empty;
+    private string Type = "info";
+
+    protected override void OnInitialized()
+    {
+        ToastService.OnShow += ShowToast;
+        ToastService.OnHide += HideToast;
+    }
+
+    private void ShowToast(string message, string type)
+    {
+        // 🔥 CORRECCIÓN: InvokeAsync obligatorio para actualizar UI desde el Servicio
+        InvokeAsync(() =>
+        {
+            Message = message;
+            Type = type;
+            IsVisible = true;
+            StateHasChanged();
+        });
+    }
+
+    private void HideToast()
+    {
+        InvokeAsync(() =>
+        {
+            IsVisible = false;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        ToastService.OnShow -= ShowToast;
+        ToastService.OnHide -= HideToast;
+    }
+}

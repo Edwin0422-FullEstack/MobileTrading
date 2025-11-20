@@ -1,0 +1,23 @@
+﻿@using MobileTrading.Components.Shared
+@using MobileTrading.Components.Layout
+@using MobileTrading.Components.Pages
+
+<GlobalErrorBoundary>
+
+    <Router AppAssembly="@typeof(MauiProgram).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+
+        <NotFound>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <div style="text-align: center; padding: 50px; color: white;">
+                    <h1>🚫 404</h1>
+                    <p>Ruta no encontrada.</p>
+                </div>
+            </LayoutView>
+        </NotFound>
+    </Router>
+
+</GlobalErrorBoundary>

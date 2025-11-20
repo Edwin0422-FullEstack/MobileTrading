@@ -1,0 +1,269 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Components.Routing
+@inject NavigationManager Navigation
+
+<div class="splash-screen">
+
+    <div class="reactor-container">
+        <div class="ring outer-ring"></div>
+        <div class="ring inner-ring"></div>
+        <div class="core-eye"></div>
+    </div>
+
+    <div class="title-box">
+        <h1 class="cyber-title">PROTOCOLO <span class="highlight">E.D.W.I.N.</span></h1>
+        <div class="version-tag">v3.2 STABLE // SYSTEM BOOT</div>
+    </div>
+
+    <div class="loading-area">
+        <div class="status-text">@_loadingText</div>
+        <div class="progress-bar-container">
+            <div class="progress-fill" style="width: @_progress%"></div>
+        </div>
+        <div class="system-log">
+            @foreach (var log in _logs)
+            {
+                <div class="log-entry">> @log</div>
+            }
+        </div>
+    </div>
+
+</div>
+
+<style>
+    :root {
+        --bg-deep: #020408;
+        --neon-cyan: #00d2ff;
+        --neon-green: #00ff9d;
+        --glass: rgba(0, 210, 255, 0.1);
+    }
+
+    .splash-screen {
+        background-color: var(--bg-deep);
+        height: 100vh;
+        width: 100vw;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        font-family: 'JetBrains Mono', 'Consolas', monospace;
+        color: white;
+        overflow: hidden;
+        position: relative;
+        /* Grid de fondo sutil */
+        background-image: radial-gradient(#0f172a 1px, transparent 1px);
+        background-size: 20px 20px;
+    }
+
+    /* --- REACTOR ANIMATION --- */
+    .reactor-container {
+        position: relative;
+        width: 120px;
+        height: 120px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-bottom: 40px;
+    }
+
+    .ring {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid transparent;
+    }
+
+    .outer-ring {
+        width: 100%;
+        height: 100%;
+        border-top: 2px solid var(--neon-cyan);
+        border-bottom: 2px solid var(--neon-cyan);
+        animation: spin 3s linear infinite;
+        box-shadow: 0 0 15px var(--glass);
+    }
+
+    .inner-ring {
+        width: 70%;
+        height: 70%;
+        border-left: 2px solid var(--neon-green);
+        border-right: 2px solid var(--neon-green);
+        animation: spin-reverse 2s linear infinite;
+    }
+
+    .core-eye {
+        width: 30%;
+        height: 30%;
+        background: var(--neon-cyan);
+        border-radius: 50%;
+        box-shadow: 0 0 20px var(--neon-cyan);
+        animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    /* --- TYPOGRAPHY --- */
+    .cyber-title {
+        font-size: 1.8rem;
+        letter-spacing: 3px;
+        margin: 0;
+        text-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+    }
+
+    .highlight {
+        color: var(--neon-cyan);
+    }
+
+    .version-tag {
+        font-size: 0.7rem;
+        color: #64748b;
+        text-align: center;
+        margin-top: 5px;
+        letter-spacing: 1px;
+    }
+
+    /* --- LOADING BAR --- */
+    .loading-area {
+        width: 80%;
+        max-width: 300px;
+        margin-top: 40px;
+    }
+
+    .status-text {
+        font-size: 0.8rem;
+        color: var(--neon-green);
+        margin-bottom: 5px;
+        min-height: 1.2em;
+    }
+
+    .progress-bar-container {
+        width: 100%;
+        height: 4px;
+        background: #1e293b;
+        border-radius: 2px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: var(--neon-cyan);
+        box-shadow: 0 0 10px var(--neon-cyan);
+        transition: width 0.2s ease-out;
+    }
+
+    .system-log {
+        margin-top: 10px;
+        font-size: 0.6rem;
+        color: #475569;
+        height: 60px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column-reverse; /* Logs nuevos arriba */
+    }
+
+    .log-entry {
+        opacity: 0.7;
+        animation: fade-in 0.3s;
+    }
+
+    /* --- ANIMATIONS --- */
+    @@keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    @@keyframes spin-reverse {
+        0% {
+            transform: rotate(360deg);
+        }
+
+        100% {
+            transform: rotate(0deg);
+        }
+    }
+
+    @@keyframes pulse {
+        0% {
+            transform: scale(0.8);
+            opacity: 0.7;
+        }
+
+        50% {
+            transform: scale(1.1);
+            opacity: 1;
+        }
+
+        100% {
+            transform: scale(0.8);
+            opacity: 0.7;
+        }
+    }
+
+    @@keyframes fade-in {
+        from {
+            opacity: 0;
+            transform: translateY(5px);
+        }
+
+        to {
+            opacity: 0.7;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+@code {
+    private int _progress = 0;
+    private string _loadingText = "INITIALIZING...";
+    private List<string> _logs = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RunBootSequence();
+        }
+    }
+
+    private async Task RunBootSequence()
+    {
+        // Fase 1: Núcleo
+        await UpdateState(10, "CHECKING CORE SYSTEMS...", "Mounting virtual file system...");
+        await Task.Delay(600);
+
+        // Fase 2: Conexión
+        await UpdateState(30, "ESTABLISHING UPLINK...", "Ping: Binance API [OK]");
+        await Task.Delay(800);
+
+        // Fase 3: Carga Pesada
+        await UpdateState(50, "LOADING NEURAL MODELS...", "Loading TensorFlow Lite delegates...");
+        await Task.Delay(400);
+
+        await UpdateState(70, "CALIBRATING SENSORS...", "Gyroscope: OK. Network: SECURE.");
+        await Task.Delay(600);
+
+        // Fase 4: Finalización
+        await UpdateState(90, "OPTIMIZING INTERFACE...", "Rendering graphics engine (ApexCharts)...");
+        await Task.Delay(500);
+
+        await UpdateState(100, "ACCESS GRANTED", "System Ready.");
+        await Task.Delay(300); // Breve pausa al 100%
+
+        // Navegación al Dashboard
+        Navigation.NavigateTo("/dashboard");
+    }
+
+    private async Task UpdateState(int progress, string status, string log)
+    {
+        _progress = progress;
+        _loadingText = status;
+        _logs.Add(log);
+
+        // Mantenemos solo los últimos 3 logs para estética
+        if (_logs.Count > 3) _logs.RemoveAt(0);
+
+        StateHasChanged();
+    }
+}
